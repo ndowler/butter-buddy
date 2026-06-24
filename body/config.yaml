@@ -1,0 +1,24 @@
+# buddy-body configuration (Jetson Orin Nano side).
+
+brain:
+  url: "${BUDDY_BRAIN_URL:-ws://192.168.55.1:8000/ws}"
+
+display:
+  width: 1024
+  height: 600
+  fullscreen: true
+  background: [8, 12, 20]
+
+eyes:
+  iris_color: [74, 158, 255]      # #4A9EFF warm blue (PRD default)
+  color_per_emotion: true         # iris shifts with mood (red on angry, etc.)
+  transition_ms: 250
+  mouth_glow: true                # soft LED-like bar that pulses with TTS
+
+button:
+  backend: "${BUDDY_BUTTON_BACKEND:-auto}"   # auto | gpio | keyboard
+  pin: 18                                     # BOARD numbering
+  key: "space"                                # keyboard fallback
+
+audio:
+  sample_rate: 16000

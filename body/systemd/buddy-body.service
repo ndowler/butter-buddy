@@ -1,0 +1,24 @@
+# buddy-body service (Jetson side). Autostart on boot, restart on failure.
+# Install:
+#   sudo cp body/systemd/buddy-body.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now buddy-body
+[Unit]
+Description=Buddy body (eyes + audio + push-to-talk)
+After=network-online.target graphical.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=buddy
+WorkingDirectory=/home/buddy/butter-buddy
+# Pygame needs a display. On a kiosk Jetson this is the framebuffer/DRM or an X
+# session; set to match your setup (see docs/troubleshooting.md).
+Environment=PYTHONUNBUFFERED=1
+Environment=SDL_VIDEODRIVER=kmsdrm
+Environment=DISPLAY=:0
+ExecStart=/home/buddy/butter-buddy/body/.venv/bin/python body/main.py
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=graphical.target

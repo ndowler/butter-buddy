@@ -1,0 +1,19 @@
+# buddy-brain (PC / RTX 4090). Python 3.10+.
+fastapi>=0.110
+uvicorn[standard]>=0.29
+websockets>=12.0
+pyyaml>=6.0
+numpy>=1.24
+httpx>=0.27
+
+# STT
+faster-whisper>=1.0.0
+
+# TTS
+kokoro>=0.7.0
+soundfile>=0.12
+
+# NOTE: install a CUDA-enabled PyTorch separately, matched to your CUDA 12.x:
+#   pip install torch --index-url https://download.pytorch.org/whl/cu121
+# Ollama is a separate native install (https://ollama.com); pull the model with:
+#   ollama pull qwen3:14b-q8_0
