@@ -1,0 +1,10 @@
+# buddy-body (Jetson Orin Nano). Python 3.10+.
+pygame>=2.5
+sounddevice>=0.4.6
+websockets>=12.0
+pyyaml>=6.0
+numpy>=1.24
+
+# Jetson.GPIO ships with JetPack; install on the Jetson with:
+#   sudo pip3 install Jetson.GPIO
+# (omitted here so requirements install on a desktop for development)

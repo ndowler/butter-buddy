@@ -1,0 +1,22 @@
+# buddy-brain service (PC side).
+# Install:
+#   sudo cp brain/systemd/buddy-brain.service /etc/systemd/system/
+#   (edit WorkingDirectory/User/paths below to match your checkout)
+#   sudo systemctl daemon-reload && sudo systemctl enable --now buddy-brain
+[Unit]
+Description=Buddy brain (STT + LLM + TTS WebSocket server)
+After=network-online.target ollama.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=%i
+WorkingDirectory=/home/%i/butter-buddy
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/home/%i/butter-buddy/brain/.venv/bin/python -m brain.server
+Restart=on-failure
+RestartSec=3
+# JSON logs also go to the journal; file logs land in server.log_dir (config.yaml)
+
+[Install]
+WantedBy=multi-user.target
