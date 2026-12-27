@@ -5,6 +5,14 @@ Buddy is a physical desk-companion robot with a conversational AI powered by a
 high-fidelity animated face whose eyes react in real time to conversational
 state and to emotion cues parsed from the LLM's output stream.
 
+![Buddy listening with bright eyes, glancing up while thinking, and smiling with raised lower lids.](docs/expressions.svg)
+
+*Illustrated motion study based on [Buddy’s eye states](body/eye_states.py).* Listening brightens the irises. Thinking shifts the gaze up and left. For a smile, the lower lids lift.
+
+**[Try the browser mock](#try-it-with-no-hardware-and-no-models)** · [Test the eyes alone](#eyes-only-phase-3) · [Explore the architecture](docs/architecture.md)
+
+## How the two halves talk
+
 - **buddy-brain** (PC, RTX 4090): Whisper STT → local LLM → Kokoro TTS, served
   over a WebSocket.
 - **buddy-body** (Jetson Orin Nano): microphone, speaker, push-to-talk button,

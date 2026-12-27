@@ -1,0 +1,26 @@
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" xmlns="http://www.w3.org/2000/svg" width="1100" height="320" viewBox="0 0 1100 320" role="img" aria-labelledby="title desc">
+<title id="title">Three expressions from Buddy</title>
+<desc id="desc">Listening with bright eyes, thinking with a glance up and left, then smiling by lifting the lower eyelids.</desc>
+<style>
+text{fill:#dfeafa;font-family:'Segoe UI',Arial,sans-serif;font-size:30px;font-weight:500}
+@media(prefers-reduced-motion:no-preference){
+.blink{animation:blink 5.5s infinite;transform-box:fill-box;transform-origin:center}
+.think{animation:look 5.5s infinite}
+.meter{animation:meter .62s ease-in-out 7 alternate;transform-origin:center;transform-box:fill-box}
+@keyframes blink{0%,26%,30%,86%,90%,100%{transform:scaleY(1)}28%,88%{transform:scaleY(.05)}}
+@keyframes look{0%,25%,85%,100%{transform:translate(9px,10px)}35%,73%{transform:translate(-3px,-1px)}}
+@keyframes meter{from{transform:scaleY(.25)}to{transform:scaleY(1)}}
+}
+</style>
+<defs>
+<g id="listen"><ellipse rx="44" ry="60" fill="#96cdff"/><circle r="21" fill="#06121f"/><circle cx="10" cy="-10" r="5" fill="#fff"/></g>
+<g id="think"><ellipse rx="44" ry="54" fill="#4a9eff"/><g class="think"><circle cx="-9" cy="-10" r="17" fill="#06121f"/><circle cx="0" cy="-18" r="4" fill="#fff"/></g></g>
+<g id="smile"><path d="M-40 32 C-54 -6 -35 -60 0 -60 C35 -60 54 -6 40 32 Q0 6 -40 32" fill="#4a9eff"/><circle cy="-4" r="17" fill="#06121f"/><circle cx="8" cy="-12" r="4" fill="#fff"/></g>
+</defs>
+<rect width="1100" height="320" rx="22" fill="#0d1622"/>
+<path d="M367 58V264 M733 58V264" stroke="#293849" stroke-width="2"/>
+<g transform="translate(183 132)"><g class="blink" style="animation-delay:0s"><use xlink:href="#listen" x="-65"/><use xlink:href="#listen" x="65"/></g><text y="136" text-anchor="middle">Listening</text></g>
+<g transform="translate(550 132)"><g class="blink" style="animation-delay:0.53s"><use xlink:href="#think" x="-65"/><use xlink:href="#think" x="65"/></g><text y="136" text-anchor="middle">Thinking</text></g>
+<g transform="translate(917 132)"><g class="blink" style="animation-delay:1.06s"><use xlink:href="#smile" x="-65"/><use xlink:href="#smile" x="65"/></g><text y="136" text-anchor="middle">Happy</text></g>
+<rect class="meter" x="141" y="212.5" width="5" height="5" fill="#96cdff" rx="2" style="animation-delay:-0s"/><rect class="meter" x="151" y="210.5" width="5" height="9" fill="#96cdff" rx="2" style="animation-delay:-0.16s"/><rect class="meter" x="161" y="207" width="5" height="16" fill="#96cdff" rx="2" style="animation-delay:-0.32s"/><rect class="meter" x="171" y="209.5" width="5" height="11" fill="#96cdff" rx="2" style="animation-delay:-0.48s"/><rect class="meter" x="181" y="212" width="5" height="6" fill="#96cdff" rx="2" style="animation-delay:-0.64s"/><rect class="meter" x="191" y="208" width="5" height="14" fill="#96cdff" rx="2" style="animation-delay:-0.8s"/><rect class="meter" x="201" y="206" width="5" height="18" fill="#96cdff" rx="2" style="animation-delay:-0.96s"/><rect class="meter" x="211" y="210.5" width="5" height="9" fill="#96cdff" rx="2" style="animation-delay:-1.12s"/><rect class="meter" x="221" y="212.5" width="5" height="5" fill="#96cdff" rx="2" style="animation-delay:-1.28s"/>
+</svg>
