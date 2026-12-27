@@ -39,25 +39,45 @@ const SR = 16000;
 const $ = id => document.getElementById(id);
 let ws, audioCtx, micStream, procNode, playHead = 0, seqOut = 0;
 let emotion = "neutral", runState = "idle";
+let sources = [], timers = [], stale = false;  // stale: interrupted, brain hasn't acknowledged yet
 
 // ---- WebSocket ----
 function connect() {
   ws = new WebSocket(`ws://${location.hostname || "192.168.55.1"}:${location.port || 8000}/ws`);
-  ws.onopen = () => { $("conn").textContent = "connected"; send({type:"ready", protocol:1}); };
+  ws.onopen = () => { stale = false; $("conn").textContent = "connected"; send({type:"ready", protocol:1}); };
   ws.onclose = () => { $("conn").textContent = "disconnected"; setTimeout(connect, 1500); };
   ws.onmessage = ev => onMessage(JSON.parse(ev.data));
 }
 function send(o){ if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
 
 function onMessage(m){
+  if (stale) {  // leftovers of the reply we just interrupted
+    if (m.type !== "state" || m.state !== "listening") return;
+    stale = false;
+  }
   switch(m.type){
-    case "emotion": emotion = m.tag; $("emotion").textContent = m.tag; break;
-    case "state": runState = m.state; $("state").textContent = m.state; break;
-    case "text_partial": appendText(m.text); break;
+    case "emotion": atPlayhead(() => setEmotion(m.tag)); break;
+    case "state": atPlayhead(() => setState(m.state)); break;
+    case "text_partial": atPlayhead(() => appendText(m.text)); break;
     case "text_final": break;
     case "audio_chunk": playPCM(b64ToInt16(m.data)); break;
     case "audio_done": break;
   }
+}
+function setEmotion(tag){ emotion = tag; $("emotion").textContent = tag; }
+function setState(s){
+  if (s === "listening" || s === "thinking") setEmotion(s);
+  else if (s === "idle" && (runState === "listening" || runState === "thinking")) setEmotion("neutral");
+  runState = s; $("state").textContent = s;
+}
+// The brain sends faster than real time: run fn when the audio queued so far has played.
+function atPlayhead(fn){
+  const wait = audioCtx ? playHead - audioCtx.currentTime : 0;
+  if (wait > 0) timers.push(setTimeout(fn, wait*1000)); else fn();
+}
+function stopPlayback(){
+  sources.forEach(s => s.stop()); timers.forEach(clearTimeout);
+  sources = []; timers = []; playHead = 0;
 }
 function appendText(t){ $("transcript").appendChild(document.createTextNode(t)); }
 
@@ -83,6 +103,7 @@ function playPCM(i16){
   const now = audioCtx.currentTime;
   if (playHead < now) playHead = now;
   src.start(playHead); playHead += buf.duration;
+  sources.push(src); src.onended = () => { sources = sources.filter(s => s !== src); };
 }
 
 // ---- mic capture (downsample to 16k int16) ----
@@ -110,7 +131,9 @@ let talking = false;
 async function pttDown(){
   if (talking) return; talking = true;
   $("ptt").classList.add("down"); $("transcript").textContent="";
+  stopPlayback(); stale = true;
   send({type:"ptt", state:"down"}); seqOut=0; await startMic();
+  if (!talking) stopMic();  // released while the permission prompt was up
 }
 function pttUp(){
   if (!talking) return; talking = false;

@@ -37,6 +37,7 @@ class Body:
         self.renderer = EyeRenderer({**cfg.get("display", {}), **cfg.get("eyes", {})})
         self.audio = audio_io.build_audio(cfg.get("audio", {}).get("sample_rate", 16000))
         self.audio.on_capture(self._on_capture)
+        self.audio.on_level(self.renderer.set_audio_level)
         self.loop: asyncio.AbstractEventLoop | None = None
         self.ws = WSClient(
             cfg["brain"]["url"],
@@ -45,11 +46,13 @@ class Body:
             on_disconnect=self._on_disconnect,
         )
         self._seq = 0
+        self._stale = False  # True from PTT-down until the brain acknowledges it
         # boot UX: sleepy until the brain says hello
         self.renderer.set_emotion("sleepy")
 
     # --- WebSocket callbacks (run on the asyncio thread) -------------------
     async def _on_connect(self) -> None:
+        self._stale = False
         self.renderer.set_emotion("neutral")  # wake up
 
     async def _on_disconnect(self) -> None:
@@ -57,18 +60,27 @@ class Body:
 
     async def _on_message(self, msg: dict) -> None:
         t = msg.get("type")
+        if self._stale:
+            # Leftovers of the reply we just interrupted, already on the wire.
+            if t != P.MSG_STATE or msg["state"] != "listening":
+                return
+            self._stale = False
+        # The brain sends faster than real time, so face changes wait their turn
+        # in the playback queue.
         if t == P.MSG_EMOTION:
-            self.renderer.set_emotion(msg["tag"])
+            self.audio.mark(lambda: self.renderer.set_emotion(msg["tag"]))
         elif t == P.MSG_STATE:
-            self.renderer.set_runtime_state(msg["state"])
-            if msg["state"] == "listening":
-                self.renderer.set_emotion("listening")
+            self.audio.mark(lambda: self._apply_state(msg["state"]))
         elif t == P.MSG_AUDIO_CHUNK:
-            pcm = P.decode_pcm(msg["data"])
-            self.audio.play(pcm)
-            self.renderer.set_audio_level(audio_io.rms_level(pcm))
-        elif t == P.MSG_AUDIO_DONE:
-            self.renderer.set_audio_level(0.0)
+            self.audio.play(P.decode_pcm(msg["data"]))
+
+    def _apply_state(self, state: str) -> None:
+        previous = self.renderer.runtime_state
+        self.renderer.set_runtime_state(state)
+        if state in ("listening", "thinking"):
+            self.renderer.set_emotion(state)
+        elif state == "idle" and previous in ("listening", "thinking"):
+            self.renderer.set_emotion("neutral")  # nothing was said; stop looking busy
 
     # --- audio capture (PortAudio callback thread) -------------------------
     def _on_capture(self, pcm: bytes) -> None:
@@ -85,6 +97,7 @@ class Body:
         if self.loop is None:
             return
         self._seq = 0
+        self._stale = True
         self.audio.flush_playback()
         self.audio.begin_capture()
         asyncio.run_coroutine_threadsafe(self.ws.send(P.ptt(P.PTT_DOWN)), self.loop)

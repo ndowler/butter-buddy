@@ -4,13 +4,12 @@
 server:
   host: "0.0.0.0"          # bind on the USB-ethernet subnet; .1 is the PC
   port: 8000
-  log_dir: "/var/log/buddy"
 
 # Set any backend to "mock" to run the full pipeline with no models loaded.
-# "auto" tries the real backend and silently falls back to mock if unavailable.
+# "auto" tries the real backend and falls back to mock (with a warning) if unavailable.
 stt:
   backend: "${BUDDY_STT_BACKEND:-auto}"   # auto | whisper | mock
-  model: "distil-large-v2"
+  model: "large-v3-turbo"
   device: "cuda"
   compute_type: "float16"
   language: "en"
@@ -21,6 +20,8 @@ llm:
   host: "http://127.0.0.1:11434"
   temperature: 0.7
   num_predict: 256
+  num_ctx: 8192
+  keep_alive: "30m"                        # how long the model stays in VRAM when idle (-1 = forever)
 
 tts:
   backend: "${BUDDY_TTS_BACKEND:-auto}"    # auto | kokoro | mock
@@ -29,9 +30,4 @@ tts:
   speed: 1.0
   sample_rate: 16000
 
-persona_path: "persona.md"
-
-# Endpointing on the brain side. PTT is the default; VAD is opt-in (see README §open questions).
-listening:
-  mode: "ptt"            # ptt | vad
-  vad_silence_ms: 600    # only used when mode == vad
+persona_path: "persona.md"                 # relative to brain/

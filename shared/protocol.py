@@ -129,6 +129,8 @@ def validate(msg: dict[str, Any]) -> dict[str, Any]:
     t = msg.get("type")
     if t == MSG_EMOTION and msg.get("tag") not in EMOTION_TAGS:
         raise ValueError(f"emotion message with bad tag: {msg.get('tag')!r}")
+    if t == MSG_AUDIO_CHUNK and not isinstance(msg.get("data"), str):
+        raise ValueError("audio_chunk message without base64 'data'")
     if t == MSG_STATE and msg.get("state") not in RUNTIME_STATES:
         raise ValueError(f"state message with bad state: {msg.get('state')!r}")
     if t == MSG_PTT and msg.get("state") not in (PTT_DOWN, PTT_UP):

@@ -16,7 +16,6 @@ Environment=PYTHONUNBUFFERED=1
 ExecStart=/home/%i/butter-buddy/brain/.venv/bin/python -m brain.server
 Restart=on-failure
 RestartSec=3
-# JSON logs also go to the journal; file logs land in server.log_dir (config.yaml)
 
 [Install]
 WantedBy=multi-user.target

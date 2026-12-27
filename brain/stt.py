@@ -1,4 +1,4 @@
-"""Speech-to-text: faster-whisper (distil-large-v2) with a mock fallback.
+"""Speech-to-text: faster-whisper (large-v3-turbo) with a mock fallback.
 
 The real backend lazily imports ``faster_whisper`` so the module loads on a box
 without CUDA. If the import fails (or ``backend: mock`` is configured), a
@@ -8,6 +8,7 @@ exercisable in CI and on the Jetson during bring-up.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from typing import Optional
 
@@ -30,7 +31,7 @@ class WhisperSTT:
 
     def __init__(
         self,
-        model: str = "distil-large-v2",
+        model: str = "large-v3-turbo",
         device: str = "cuda",
         compute_type: str = "float16",
         language: str = "en",
@@ -42,6 +43,10 @@ class WhisperSTT:
         log.info("loaded faster-whisper %s on %s/%s", model, device, compute_type)
 
     async def transcribe(self, pcm: bytes, sample_rate: int = 16000) -> str:
+        # Off the event loop, so an interrupt can land while Whisper is working.
+        return await asyncio.to_thread(self._transcribe, pcm)
+
+    def _transcribe(self, pcm: bytes) -> str:
         import numpy as np  # lazy
 
         audio = np.frombuffer(pcm, dtype=np.int16).astype(np.float32) / 32768.0
@@ -61,7 +66,7 @@ def build_stt(cfg: dict) -> object:
         return MockSTT(cfg.get("mock_transcript", "Hello Buddy, how are you today?"))
     try:
         return WhisperSTT(
-            model=cfg.get("model", "distil-large-v2"),
+            model=cfg.get("model", "large-v3-turbo"),
             device=cfg.get("device", "cuda"),
             compute_type=cfg.get("compute_type", "float16"),
             language=cfg.get("language", "en"),

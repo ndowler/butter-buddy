@@ -2,6 +2,47 @@
 
 All notable decisions and changes to Buddy.
 
+## [0.2.0] — 2026-12-27
+
+A rework of the voice pipeline. The 0.1.0 tests covered the protocol and the eye
+math but not the turn loop or playback, which is where these problems were.
+
+### Fixed
+
+- The brain didn't start when run as documented: `persona.md` was looked up in the
+  current directory, and the Makefiles pointed at a virtualenv path that didn't
+  exist.
+- The server rejected every WebSocket connection with code 1008.
+- TTS was called once per LLM token, so every word was synthesised separately. It
+  now gets whole phrases.
+- Reasoning models such as the default Qwen 3 were left thinking before each reply.
+- Whisper and Kokoro blocked the event loop, so an interrupt couldn't land until
+  they finished.
+- The body threw away the rest of any audio chunk longer than 64 ms.
+- Emotions and the speaking pulse followed message arrival, seconds ahead of the
+  voice. They now follow playback, in the browser client too.
+- Interrupting left old audio in flight, and in the browser it kept playing.
+- An unfinished `[` at the end of a reply was shown but never spoken.
+- The browser client kept the microphone open if you let go during the permission
+  prompt.
+- `backend: auto` didn't notice that Ollama was down. It now falls back to the mock,
+  as documented.
+
+### Changed
+
+- Whisper default is `large-v3-turbo` (was `distil-large-v2`).
+- The LLM is loaded at startup and stays loaded for `llm.keep_alive`.
+- Conversation history is capped at 40 messages, and keeps interrupted replies and
+  emotion tags. Without its own tags to look back on, a model tends to drop them.
+- Eyes show `thinking` while Buddy thinks.
+- Each turn logs its latency per stage.
+
+### Removed
+
+- The `listening.mode: vad` and `server.log_dir` settings. Nothing ever read them.
+  Hands-free listening would also need echo cancellation, or Buddy would hear
+  itself.
+
 ## [0.1.0] — 2026-06-24
 
 First software build of Buddy: the complete `brain/` + `body/` + `shared/`

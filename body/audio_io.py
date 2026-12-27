@@ -1,15 +1,17 @@
 """Audio capture + playback on the Jetson (sounddevice), 16 kHz mono int16.
 
-Capture is ring-buffered and pushed to a callback while PTT is held; playback
-queues PCM chunks arriving from the brain. ``sounddevice`` is imported lazily so
-this module loads on a box without PortAudio (CI / desktop dev), where
-:class:`NullAudio` provides a no-op stand-in.
+Capture is pushed to a callback while PTT is held; playback queues PCM chunks
+arriving from the brain, interleaved with callbacks (:meth:`AudioIO.mark`) so the
+face changes when the words are heard rather than when they arrive.
+``sounddevice`` is imported lazily so this module loads on a box without
+PortAudio (CI / desktop dev), where :class:`NullAudio` provides a no-op stand-in.
 """
 
 from __future__ import annotations
 
 import logging
 import queue
+import threading
 from typing import Callable, Optional
 
 log = logging.getLogger("buddy.audio")
@@ -36,7 +38,10 @@ class AudioIO:
         self._sd = None
         self._in_stream = None
         self._out_stream = None
-        self._play_q: "queue.Queue[bytes]" = queue.Queue()
+        self._play_q: "queue.Queue[bytes | Callable[[], None]]" = queue.Queue()
+        self._tail = b""  # audio dequeued but not yet played
+        self._play_lock = threading.Lock()  # so a flush can't race the callback
+        self._on_level: Optional[Callable[[float], None]] = None
         self._on_capture: Optional[Callable[[bytes], None]] = None
         self._capturing = False
 
@@ -44,15 +49,17 @@ class AudioIO:
         import sounddevice as sd  # lazy
 
         self._sd = sd
-        self._out_stream = sd.RawOutputStream(
+        # Speaker first: Buddy can still talk if there is no microphone.
+        out = sd.RawOutputStream(
             samplerate=self.sample_rate, channels=1, dtype="int16",
             blocksize=BLOCK, callback=self._play_cb,
         )
+        out.start()
+        self._out_stream = out
         self._in_stream = sd.RawInputStream(
             samplerate=self.sample_rate, channels=1, dtype="int16",
             blocksize=BLOCK, callback=self._capture_cb,
         )
-        self._out_stream.start()
         self._in_stream.start()
         log.info("audio started @ %d Hz", self.sample_rate)
 
@@ -62,21 +69,31 @@ class AudioIO:
         if self._capturing and self._on_capture:
             self._on_capture(bytes(indata))
 
-    def _play_cb(self, outdata, frames, time_info, status) -> None:  # pragma: no cover
+    def _play_cb(self, outdata, frames, time_info, status) -> None:
         need = len(outdata)
-        buf = bytearray()
-        while len(buf) < need:
-            try:
-                buf += self._play_q.get_nowait()
-            except queue.Empty:
-                break
-        if len(buf) < need:
-            buf += b"\x00" * (need - len(buf))  # underrun -> silence
-        outdata[:] = bytes(buf[:need])
+        with self._play_lock:
+            buf = self._tail
+            while len(buf) < need:
+                try:
+                    item = self._play_q.get_nowait()
+                except queue.Empty:
+                    break
+                if callable(item):
+                    item()
+                else:
+                    buf += item
+            block, self._tail = buf[:need], buf[need:]
+        outdata[:] = block.ljust(need, b"\x00")  # underrun -> silence
+        if self._on_level and not self._capturing:  # the mic owns the level while held
+            self._on_level(rms_level(block))
 
     # --- control ------------------------------------------------------------
     def on_capture(self, cb: Callable[[bytes], None]) -> None:
         self._on_capture = cb
+
+    def on_level(self, cb: Callable[[float], None]) -> None:
+        """``cb`` gets the level of each block as it plays (0 when silent)."""
+        self._on_level = cb
 
     def begin_capture(self) -> None:
         self._capturing = True
@@ -85,14 +102,24 @@ class AudioIO:
         self._capturing = False
 
     def play(self, pcm: bytes) -> None:
-        self._play_q.put(pcm)
+        if self._out_stream:
+            self._play_q.put(pcm)
+
+    def mark(self, cb: Callable[[], None]) -> None:
+        """Run ``cb`` once everything queued so far has been played."""
+        if self._out_stream:
+            self._play_q.put(cb)
+        else:
+            cb()
 
     def flush_playback(self) -> None:
-        try:
-            while True:
-                self._play_q.get_nowait()
-        except queue.Empty:
-            pass
+        with self._play_lock:
+            self._tail = b""
+            try:
+                while True:
+                    self._play_q.get_nowait()
+            except queue.Empty:
+                pass
 
     def stop(self) -> None:
         for s in (self._in_stream, self._out_stream):

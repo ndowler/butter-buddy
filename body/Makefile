@@ -2,7 +2,7 @@
 PY ?= python3
 VENV ?= .venv
 PIP := $(VENV)/bin/pip
-PYTHON := $(VENV)/bin/python
+PYTHON := $(CURDIR)/$(VENV)/bin/python
 
 .PHONY: install run eyes harness gpio test clean
 

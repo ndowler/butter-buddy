@@ -42,11 +42,13 @@
 - On a desktop the build falls back to keyboard PTT: hold **Space**.
 
 ## High voice-to-voice latency
+- Read the `latency from PTT-up (ms)` line the brain logs for each turn: it shows
+  whether STT, the LLM or TTS is the slow stage.
+- `ollama ps` should show the model 100% on the GPU. If it is split with the CPU,
+  pick a smaller one.
 - Use greedy Whisper (`beam_size=1`, already set) and a quantised LLM.
-- Make sure TTS is streaming phrase-by-phrase, not buffering the whole reply.
 - Keep the link on USB-Ethernet, not Bluetooth.
 
 ## Logs
-Both services log JSON lines to the journal and to `server.log_dir`
-(`/var/log/buddy/` by default). `journalctl -u buddy-brain -f` /
+Both services log JSON lines to the journal: `journalctl -u buddy-brain -f` /
 `journalctl -u buddy-body -f`.
