@@ -34,5 +34,6 @@ def load_config(path: str | os.PathLike | None = None) -> dict[str, Any]:
 
 
 def load_persona(path: str | os.PathLike | None = None) -> str:
-    p = Path(path) if path else Path(__file__).resolve().parent / "persona.md"
-    return Path(p).read_text(encoding="utf-8").strip()
+    # Relative paths are relative to brain/, not to wherever the server was started.
+    p = DEFAULT_PATH.parent / (path or "persona.md")
+    return p.read_text(encoding="utf-8").strip()

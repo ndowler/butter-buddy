@@ -15,7 +15,11 @@ llm:
 ```
 
 Pull it first: `ollama pull llama3.1:8b-instruct-q8_0`. Any Ollama chat model
-works; only the model name changes. To point at a non-Ollama OpenAI-compatible
+works; only the model name changes. The LLM shares 24 GB with Whisper, Kokoro and
+your desktop, so stay under about 16 GB. `gemma4:12b` (8 GB) is a newer candidate
+to try; it hasn't been compared with the default yet. Requests are sent with
+thinking off, because a reasoning model would otherwise stay silent while it
+thinks. To point at a non-Ollama OpenAI-compatible
 server, add a class with an `async def stream(messages)` method that yields text
 tokens and wire it into `build_llm`.
 
@@ -24,7 +28,7 @@ tokens and wire it into `build_llm`.
 ```yaml
 stt:
   backend: whisper
-  model: "distil-large-v2"   # or "large-v3", "small.en", ...
+  model: "large-v3-turbo"   # or "distil-large-v3", "small.en", ...
   compute_type: "float16"    # "int8_float16" trades a little accuracy for speed
 ```
 

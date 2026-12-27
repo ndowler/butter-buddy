@@ -35,10 +35,14 @@ against the latency budget.
 2. User releases → body sends `ptt up`. Brain runs Whisper on the buffered
    audio, sets state `thinking`.
 3. Brain streams the LLM response. As tokens arrive, `tags.TagRouter` pulls out
-   `[emotion]` markers and forwards them as `emotion` messages (applied to the
-   face immediately), while the cleaned text goes to Kokoro.
+   the `[emotion]` markers and `tags.Phraser` groups the cleaned text into
+   phrases for Kokoro: one per sentence, except that the first may end at a
+   clause break so speech starts sooner, and an emotion change always starts a
+   new one. Each `emotion` message is sent just before the audio it belongs to.
 4. The first audio chunk flips state to `speaking`; PCM streams back as
-   `audio_chunk` messages and the eyes pulse with the audio RMS.
+   `audio_chunk` messages, faster than real time. The body queues emotion and
+   state changes in line with the audio, so the face changes when the words are
+   heard, and the eyes pulse with the level of what is playing.
 5. `audio_done` + state `idle` close the turn.
 
 A new PTT-down or an explicit `interrupt` cancels any in-flight turn (barge-in).
@@ -47,22 +51,30 @@ A new PTT-down or an explicit `interrupt` cancels any in-flight turn (barge-in).
 
 Each turn runs as a single asyncio `Task` on the brain. Cancelling it
 (`Session._cancel_turn`) tears down the LLM stream and TTS generation together,
-so the user can talk over Buddy without waiting for it to finish.
+so the user can talk over Buddy without waiting for it to finish. Whisper and
+Kokoro run in worker threads, which keeps the event loop free to receive the
+interrupt. The body empties its speaker queue at once on PTT-down and ignores
+everything until the brain answers with state `listening`, because parts of the
+old reply may still be in flight. What Buddy had said so far stays in the
+conversation history.
 
 ## Latency budget (target 500 ms)
 
 | Stage | Budget |
 |---|---|
 | Audio capture + USB send | 30 ms |
-| VAD / endpointing | 50 ms |
 | Whisper STT | 150 ms |
 | LLM time-to-first-token | 120 ms |
 | TTS first chunk | 100 ms |
 | USB return + playback | 50 ms |
 
 The design choices that protect this budget: greedy Whisper decoding, streaming
-the LLM token-by-token, streaming TTS phrase-by-phrase (first audio leaves before
-the full sentence is generated), and USB-Ethernet instead of Bluetooth A2DP
+the LLM token-by-token with thinking turned off, keeping the model loaded,
+speaking phrase by phrase, and USB-Ethernet instead of Bluetooth A2DP
 (which alone would burn 150–250 ms).
+
+The brain logs where each turn's time went, in milliseconds since PTT-up:
+`latency from PTT-up (ms): {'stt': …, 'first_token': …, 'first_audio': …}`. These
+budgets are targets; they have not been measured on the finished robot.
 
 See `protocol.py` for the exact wire contract.

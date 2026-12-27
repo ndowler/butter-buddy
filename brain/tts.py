@@ -55,15 +55,16 @@ class KokoroTTS:
     async def stream(self, text: str) -> AsyncIterator[bytes]:
         import numpy as np  # lazy
 
-        # Kokoro yields float32 @ 24kHz per phrase; stream phrase-by-phrase so
-        # the first audio leaves quickly (low TTFB).
-        for _, _, audio in self._pipeline(text, voice=self.voice, speed=self.speed):
+        # Kokoro yields float32 @ 24kHz. Each step is synchronous inference, so it
+        # runs off the event loop: an interrupt has to be able to land meanwhile.
+        chunks = self._pipeline(text, voice=self.voice, speed=self.speed)
+        while (chunk := await asyncio.to_thread(next, chunks, None)) is not None:
+            _, _, audio = chunk
             arr = np.asarray(audio, dtype=np.float32)
             if self.sample_rate != 24000:
                 arr = _resample(arr, 24000, self.sample_rate)
             pcm = np.clip(arr * 32767.0, -32768, 32767).astype(np.int16)
             yield pcm.tobytes()
-            await asyncio.sleep(0)  # let the event loop flush the chunk
 
 
 def _resample(arr, src_hz: int, dst_hz: int):

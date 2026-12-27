@@ -25,7 +25,7 @@ brain/   PC side: STT + LLM + TTS WebSocket server, persona, browser test client
 body/    Jetson side: eyes (Pygame), audio I/O, PTT button, WebSocket client
 shared/  the wire protocol both sides import (zero dependencies)
 docs/    architecture, hardware, networking, model-swapping, troubleshooting
-tests/   pure-logic tests (protocol, tag parsing, eye-state math)
+tests/   protocol, tag parsing, eye-state math, turn loop, playback
 ```
 
 ## Quick start
@@ -36,9 +36,16 @@ The whole pipeline runs with mock backends, so you can see the conversation flow
 and the eyes react in your browser before any model is downloaded:
 
 ```bash
-make install-brain          # or: pip install -r brain/requirements.txt
+make install-brain          # full install, includes the speech model libraries
 make run-brain-mock         # mock STT + LLM + TTS, no GPU needed
 # open http://localhost:8000  — hold the button (or Space) and "talk"
+```
+
+Without `make`, or to skip the large speech libraries, this is enough for the mock:
+
+```bash
+pip install fastapi "uvicorn[standard]" pyyaml
+BUDDY_STT_BACKEND=mock BUDDY_LLM_BACKEND=mock BUDDY_TTS_BACKEND=mock python -m brain.server
 ```
 
 Run the tests anytime:
@@ -55,8 +62,9 @@ make -C brain models               # ollama pull qwen3:14b-q8_0
 make -C brain run                  # serves ws://0.0.0.0:8000/ws  (+ test client at /)
 ```
 
+The brain loads the LLM at startup, so expect a wait before it accepts connections.
 Requires CUDA 12.x, a CUDA build of PyTorch (see `brain/requirements.txt`), and
-[Ollama](https://ollama.com). Models: `faster-distil-whisper-large-v2` (STT),
+[Ollama](https://ollama.com). Models: `large-v3-turbo` via faster-whisper (STT),
 Qwen 3 14B Q8 via Ollama (LLM), Kokoro (TTS) — all swappable, see below.
 
 ### Body (Jetson Orin Nano)
@@ -103,8 +111,8 @@ in `body/eye_states.py` and mirrors the PRD §5 table.
 |---|---|
 | Models (STT/LLM/TTS backend + names) | `brain/config.yaml` |
 | Persona / character | `brain/persona.md` |
-| Server bind host/port, log dir | `brain/config.yaml` `server:` |
-| PTT vs VAD endpointing | `brain/config.yaml` `listening.mode` |
+| Server bind host/port | `brain/config.yaml` `server:` |
+| How long the LLM stays in VRAM when idle | `brain/config.yaml` `llm.keep_alive` |
 | Eye colour, mouth-glow, transition time | `body/config.yaml` `eyes:` |
 | Display resolution / fullscreen | `body/config.yaml` `display:` |
 | Button pin / keyboard fallback | `body/config.yaml` `button:` |
@@ -141,6 +149,6 @@ See **[docs/troubleshooting.md](docs/troubleshooting.md)**. Start with
 
 ## Decisions on the PRD's open questions
 
-Recorded in **[CHANGELOG.md](CHANGELOG.md)** (§9): PTT default with VAD opt-in,
+Recorded in **[CHANGELOG.md](CHANGELOG.md)** (§9): push-to-talk only,
 Kokoro stock voice with an XTTS seam, tool-use hook only, subtle per-emotion iris
 colour shifts, and a mouth-glow strip.
